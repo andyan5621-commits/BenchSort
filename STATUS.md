@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-22, from the repo at `6e5b3ec` (v1.0.0-prototype.4). Current state only; rewrite, don't append.
+Updated 2026-12-22, after v1.0.0-prototype.4. Current state only; rewrite, don't append.
 
 ## The key fact
 
@@ -25,18 +25,23 @@ The electrical probe and classifier can serve both once two contacts reach the l
 
 - No probe reading on real hardware is recorded. ADC, angle and scale constants in the firmware are uncalibrated defaults.
 - The review catch, loading dock and pickup tips are drawn but have no recorded test.
-- Nothing separates a poured pile into single parts yet. This is the main unsolved problem.
+- Nothing separates a poured pile into single parts on the bench yet. This is the main unsolved problem.
+- No way yet to put probe contacts on bent leads.
+
+## Separation: recommended in simulation, not bench tested
+
+The user's constraint: low cost, reliable, robust, no robot arm. Simulation recommends a steep ribbed belt that stops on each drop, with a camera check belt that returns groups to the hopper: about 65-72% single parts per check, about EUR 71 in parts plus a camera. Awaiting the user's decision. Details and limits: `sim/separation/README.md`.
 
 ## Next steps
 
-1. Bench, no power or camera: push one bent resistor over the card tongue into the catch, and note whether it crossed, snagged or slid under. (`mechanical/intake/group-handling.md`, "First check with one bent resistor")
+1. Bench, card only: slide a ribbed card strip up a 60 degree slope through 12 tangled parts and count parts per loaded rib. 15 or more singles in 30 loaded ribs: go ahead. 8 or fewer: rethink.
 2. Bench, USB only: build the Stage 1 clip probe and score known parts. (`HARDWARE.md`, "Test the probe first"; `firmware/PROBE-EVALUATION.md`)
-3. Then compare the two hand suction tips. (`mechanical/pickup/README.md`)
+3. If step 1 passes: motorise the belt, then design contacts for bent leads.
 
-Steps 1 and 2 are independent. Don't design motors or a powered pickup before they have results.
+Steps 1 and 2 are independent. Don't buy motors before step 1. The manual catch and suction-tip tests are on hold unless step 1 fails.
 
 ## Open questions for the user
 
 - Which Stage 1 parts have been bought?
-- Has the catch test (step 1) been tried since 2026-12-06?
+- Does the user accept the ribbed belt recommendation?
 - The Docker/WSL workspace in `README.md` is not on this PC (no WSL distribution, checked 2026-12-22). Does another machine or account hold photos or unpushed work?
