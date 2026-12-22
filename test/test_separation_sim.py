@@ -6,8 +6,12 @@ import unittest
 
 HAVE = all(importlib.util.find_spec(n) for n in ("mujoco", "numpy"))
 if HAVE:
+    import numpy as np
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sim" / "separation"))
+    import camera
+    import contact
     import run
+    import world
 
 
 @unittest.skipUnless(HAVE, "MuJoCo is not installed (see sim/separation/requirements.txt)")
@@ -39,6 +43,25 @@ class SeparationTests(unittest.TestCase):
                 self.assertTrue(result["valid"], result.get("error"))
                 self.assertEqual(result["lost"], 0)
                 self.assertGreater(len(result["sizes"]), 0)
+
+    def test_full_machine_moves_every_part_physically(self):
+        result = run.trial(("elevator", 4, {"parts": 8, "limit": 40, "mix": world.HOBBY}))
+        self.assertTrue(result["valid"], result.get("error"))
+        self.assertEqual(result["lost"], 0)
+        self.assertGreater(len(result["delivered"]), 1)
+        self.assertEqual(len(result["delivered"]) + result["unapproved"] + result["left"], 8)
+
+    def test_judge_needs_every_neighbour_to_be_single(self):
+        known, labels = np.array([[0.0], [1.0], [10.0]]), np.array([1, 2, 1])
+        self.assertEqual(camera.judge(known, labels, np.array([[0.1]]), 1).tolist(), [True])
+        self.assertEqual(camera.judge(known, labels, np.array([[0.1]]), 2).tolist(), [False])
+
+    def test_lead_needs_a_strip_of_its_own(self):
+        def lead(x):
+            return np.array([[x, y, 0.3, 0.25] for y in np.linspace(0, 10, 41)])
+        args = dict(top=2.0, pitch=4.0, width=3.0, give=2.0)
+        self.assertTrue(contact.readable([lead(0), lead(8)], boards=1, **args))
+        self.assertFalse(contact.readable([lead(0), lead(0.5)], boards=2, **args))
 
     def test_same_seed_gives_same_result(self):
         a, b = (run.trial(("ribbed_belt", 7, {"parts": 4, "limit": 10})) for _ in range(2))

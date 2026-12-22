@@ -17,6 +17,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mechanisms as mech  # noqa: E402
+from elevator import elevator  # noqa: E402
 
 WINDOW = 0.3      # s. Parts closer than this at the last edge count as one group.
 
@@ -36,14 +37,17 @@ MECHANISMS = {
     "ribbed_belt": (mech.ribbed_belt, {}),
     # For a poured handful. Run it alone with --parts 48 --options '{"limit": 240}'.
     "ribbed_belt_dump": (mech.ribbed_belt, dict(dump=130.0, dump_tilt=40.0, dump_rib=5.0, wait=2.5)),
+    "elevator": (elevator, {}),               # the recommended machine, every path physical
     "ribbed_belt_never_stops": (mech.ribbed_belt, dict(stop=False)),
     # These three return groups for free. A real one would need an extra lift.
     "loop_one_stop_belt": (mech.belts, dict(loop=True, limit=90, speeds=(30.0,))),
     "loop_two_stop_belts": (mech.belts, dict(loop=True, limit=90, speeds=(30.0, 40.0))),
     "loop_vibrating_channel": (mech.vibrating_channel, dict(loop=True, limit=90)),
 }
-ONE_PASS = [n for n, (_, o) in MECHANISMS.items() if not o.get("loop") and (n.endswith("one_pass") or not n.startswith("ribbed"))]
-LOOPS = [n for n in MECHANISMS if n not in ONE_PASS and n != "ribbed_belt_dump"]
+POURED = ("ribbed_belt_dump", "elevator")     # run these alone: they take a poured load
+ONE_PASS = [n for n, (_, o) in MECHANISMS.items()
+            if n not in POURED and not o.get("loop") and (n.endswith("one_pass") or not n.startswith("ribbed"))]
+LOOPS = [n for n in MECHANISMS if n not in ONE_PASS and n not in POURED]
 
 
 def groups(drops, window=WINDOW):

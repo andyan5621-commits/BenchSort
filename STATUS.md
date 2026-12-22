@@ -2,6 +2,8 @@
 
 Updated 2026-12-22, after v1.0.0-prototype.4. Current state only; rewrite, don't append.
 
+**Development is stopped (user, 2026-12-22).** The user judged it not worth pursuing. Everything is saved; start nothing new unless the user asks.
+
 ## The key fact
 
 There are two designs, and the user's actual parts only suit the second.
@@ -28,23 +30,25 @@ The electrical probe and classifier can serve both once two contacts reach the l
 - Nothing separates a poured pile into single parts on the bench yet. This is the main unsolved problem.
 - No way yet to put probe contacts on bent leads.
 
-## Separation: recommended in simulation, not bench tested
+## Separation: works in simulation only
 
-The user's constraint: low cost, reliable, robust, no robot arm. Simulation recommends a steep ribbed belt that stops on each drop, with a camera check belt that returns groups to the hopper: about 65-72% single parts per check, about EUR 71 in parts plus a camera. The user wants a handful poured in, not 12 at a time: a dump hopper with a slow ribbed floor belt (about EUR 23 more) sorted 99% of 48 parts and 97% of 100 in simulation. Awaiting the user's decision. Details and limits: `sim/separation/README.md`.
+The user wanted low cost, no robot arm, and to pour a handful in. Best design: dump hopper, steep ribbed belt, tilting check plate under a camera, one belt motor. In ten simulated piles of 48 parts, 75–88% were sorted one at a time in five minutes, none left unchecked and none were lost. Piles were not shown to empty fully. Details, lessons and gaps: `sim/separation/README.md`.
 
-## Next steps
+## Cost: the open problem
 
-No parts or bench are available for now (user, 2026-12-22), so the simulator does as much as it can first.
+All estimates, unfinished, and too low because the dump hopper was never priced (`mechanical/parts/COSTS.md`).
 
-1. Simulation: mixed part shapes (transistors, capacitors, LEDs), then a realistic camera (blur, shadow, glare). Known weak point: the belt must stop within 0.1 s of a drop.
-2. When a bench is available, card only: slide a ribbed card strip up a 60 degree slope through 12 tangled parts and count parts per loaded rib. 15 or more singles in 30 loaded ribs: go ahead. 8 or fewer: rethink.
-3. Bench, USB only: build the Stage 1 clip probe and score known parts. (`HARDWARE.md`, "Test the probe first"; `firmware/PROBE-EVALUATION.md`)
-4. If step 2 passes: motorise the belt, then design contacts for bent leads.
+- Product made in China at a €70–80 selling price: about 3,000 sales just to earn back the one-off costs. At 1,000 machines the lowest price that loses nothing is about €111.
+- The user's latest direction was smaller: one box for one electronics hobbyist, built-in webcam, no batch production. About €95 of parts for the first, €66 each for five, plus €15 of plastic.
 
-Don't buy motors before step 2. The manual catch and suction-tip tests are on hold unless step 2 fails.
+## If work resumes
+
+1. Price the hopper and decide whether the cost is acceptable before any more design work.
+2. Simulation: faster cycle, complete emptying, uneven motor, then the camera work in `sim/separation/unfinished/`.
+3. Bench, cheapest first: pull a ribbed card strip up a steep slope through a pile and count parts per rib, then the Stage 1 clip probe on USB power (`HARDWARE.md`, "Test the probe first").
 
 ## Open questions for the user
 
 - Which Stage 1 parts have been bought?
-- Does the user accept the ribbed belt recommendation?
+- Unknown parts are never powered, but a poured mix would need testing. A harmless current limit was to be proposed; the rule stands.
 - The Docker/WSL workspace in `README.md` is not on this PC (no WSL distribution, checked 2026-12-22). Does another machine or account hold photos or unpushed work?
