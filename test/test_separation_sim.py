@@ -31,6 +31,15 @@ class SeparationTests(unittest.TestCase):
                 self.assertEqual(len(result["delivered"]), sum(n == 1 for n in result["sizes"]))
                 self.assertGreater(len(result["sizes"]), 1)   # a blind spot on the plate would stall here
 
+    def test_big_load_stays_in_the_machine(self):
+        # Seed 9706 used to lose 5 parts over the rim of the loading cup, which looked like a belt fault.
+        for name in ("ribbed_belt", "ribbed_belt_dump"):
+            with self.subTest(name):
+                result = run.trial((name, 9706, {"parts": 24, "limit": 12}))
+                self.assertTrue(result["valid"], result.get("error"))
+                self.assertEqual(result["lost"], 0)
+                self.assertGreater(len(result["sizes"]), 0)
+
     def test_same_seed_gives_same_result(self):
         a, b = (run.trial(("ribbed_belt", 7, {"parts": 4, "limit": 10})) for _ in range(2))
         self.assertEqual(a["sizes"], b["sizes"])

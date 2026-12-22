@@ -34,6 +34,8 @@ MECHANISMS = {
     "ledge_lift": (mech.ledge_lift, {}),
     "ribbed_belt_one_pass": (mech.ribbed_belt, dict(loop=False)),
     "ribbed_belt": (mech.ribbed_belt, {}),
+    # For a poured handful. Run it alone with --parts 48 --options '{"limit": 240}'.
+    "ribbed_belt_dump": (mech.ribbed_belt, dict(dump=130.0, dump_tilt=40.0, dump_rib=5.0, wait=2.5)),
     "ribbed_belt_never_stops": (mech.ribbed_belt, dict(stop=False)),
     # These three return groups for free. A real one would need an extra lift.
     "loop_one_stop_belt": (mech.belts, dict(loop=True, limit=90, speeds=(30.0,))),
@@ -41,7 +43,7 @@ MECHANISMS = {
     "loop_vibrating_channel": (mech.vibrating_channel, dict(loop=True, limit=90)),
 }
 ONE_PASS = [n for n, (_, o) in MECHANISMS.items() if not o.get("loop") and (n.endswith("one_pass") or not n.startswith("ribbed"))]
-LOOPS = [n for n in MECHANISMS if n not in ONE_PASS]
+LOOPS = [n for n in MECHANISMS if n not in ONE_PASS and n != "ribbed_belt_dump"]
 
 
 def groups(drops, window=WINDOW):

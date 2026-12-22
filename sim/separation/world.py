@@ -94,6 +94,8 @@ class World:
     def __init__(self, structure, cup_at, rng, parts=12, lead_mm=9.0, beads=0.2,
                  part_mu=0.25, fixed_mu=0.30, belt_mu=0.60):
         self.rng, self.n, self.cup_at = rng, parts, cup_at
+        # A big load needs a wide cup taller than the falling column, or parts miss the machine.
+        self.cup_size = (13.0, 70.0) if parts <= 12 else (20.0, 40.0 + 9 * parts)
         kinds = ["bead" if rng.random() < beads else "axial" for _ in range(parts)]
         bodies = "".join(part_xml(i, k, rng, lead_mm) for i, k in enumerate(kinds))
         xml = f"""<mujoco><compiler angle="degree" boundmass="1e-7" boundinertia="1e-7"/>
@@ -108,7 +110,7 @@ class World:
 <asset><texture type="skybox" builtin="flat" rgb1="0.96 0.96 0.97" rgb2="0.96 0.96 0.97" width="32" height="192"/></asset>
 <worldbody><light pos="0 -200 500" dir="0 0.3 -1"/>
 <geom name="park" class="fixed" type="plane" pos="0 0 {PARK_Z}" size="2000 2000 5" rgba="1 1 1 0"/>
-{structure}{cup(*cup_at)}{bodies}</worldbody></mujoco>"""
+{structure}{cup(*cup_at[:2], *self.cup_size)}{bodies}</worldbody></mujoco>"""
         self.m = mujoco.MjModel.from_xml_string(xml)
         self.d = mujoco.MjData(self.m)
         self.body = np.array([self.m.body(f"p{i}").id for i in range(parts)])
@@ -164,6 +166,8 @@ class World:
     def load(self, settle=0.9):
         """Drop the charge into the cup, rock it so leads interlock, then remove the cup."""
         x, z, *_ = self.cup_at
+        if self.n > 12:
+            settle += math.sqrt(2 * 9 * self.n / GRAVITY)
         for i in range(self.n):
             q = self.qadr[i]
             r, a = 5 * math.sqrt(self.rng.random()), self.rng.uniform(0, 2 * math.pi)

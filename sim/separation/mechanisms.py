@@ -46,7 +46,7 @@ class Checker:
     def __init__(self, w, home, x0, top, check=1.5):
         self.w, self.home, self.x0, self.top, self.check = w, home, x0, top, check
         self.sizes, self.delivered, self.extra = [], [], 0.0
-        self.seen, self.latest = 0, 0.0
+        self.seen, self.latest, self.back = 0, 0.0, -1e9
 
     def tick(self):
         """Call every step. True while the plate is occupied, so the feeder should hold."""
@@ -69,7 +69,7 @@ class Checker:
             return
         # The same tangle goes back, held as it lay, and falls from just above the pile.
         rest = np.setdiff1d(np.flatnonzero(w.live), group)
-        near = [i for i in rest if p[i, 0] < self.home[0] + 45]
+        near = [i for i in rest if self.back < p[i, 0] < self.home[0] + 45]
         pile = max((w.d.geom_xpos[w.geoms[i], 2].max() for i in near), default=-1e9)
         low = min(w.d.geom_xpos[w.geoms[i], 2].min() for i in group)
         shift = np.array([self.home[0] - p[group, 0].mean(), 0, max(self.home[1], pile + 6) - low])
@@ -373,11 +373,16 @@ def ledge_lift(rng, depth=4.0, pitch=32.0, tilt=70.0, speed=25.0, height=75.0, p
 
 
 def ribbed_belt(rng, tilt=60.0, rib=3.5, pitch=18.0, speed=50.0, floor=40.0, length=110.0, roller=8.0, width=WIDTH,
-                latency=LATENCY, check=1.5, limit=90, loop=True, stop=True, **kw):
+                latency=LATENCY, check=1.5, limit=90, loop=True, stop=True,
+                dump=0.0, dump_tilt=40.0, dump_speed=15.0, dump_rib=5.0, wait=2.5, **kw):
     """One belt climbs out of the hopper and stops each time something drops off its top.
 
     The check position sits below the top roller but above the hopper, so a rejected group
     can fall back without being lifted. `rib` is the height of the ribs across the belt.
+
+    `dump` adds a bulk hopper of that length behind, whose floor is a slow belt rising at
+    `dump_tilt`. It creeps only after the ribbed belt has run `wait` s with nothing to show, and
+    stops as soon as something falls off its end, so the big pile never leans on the ribbed belt.
     """
     c, s_ = math.cos(math.radians(tilt)), math.sin(math.radians(tilt))
     rot = f"0 {-tilt:.2f} 0"
@@ -405,13 +410,38 @@ def ribbed_belt(rng, tilt=60.0, rib=3.5, pitch=18.0, speed=50.0, floor=40.0, len
     fc, fs = math.cos(math.radians(floor)), math.sin(math.radians(floor))
     st += box("slope", (-41 * fc - fs, 0, 41 * fs - fc), (45, width / 2, 1), euler=f"0 {floor} 0")
     back = -84 * fc
-    st += walls(back, cx + 30, -40, cz + 50, width) + box("back", (back, 0, 84 * fs + 30), (1, width / 2, 45))
+    st += walls(back, cx + 30, -40, cz + 50, width)
     home = -45 * fc
-    w = World(st, (home, 45 * fs + 13 * fs / fc + 1), rng, **kw)
+    cup_at = (home, 45 * fs + 13 * fs / fc + 1)
+    edge = 84 * fs + 12
+    if dump:
+        tc, ts = math.cos(math.radians(dump_tilt)), math.sin(math.radians(dump_tilt))
+
+        def on_dump(d, up):                  # d back from the edge, up along the belt normal
+            return back - d * tc - up * ts, 0, edge - d * ts + up * tc
+        tilted, axis = f"0 {-dump_tilt:.2f} 0", [("slide", f"{tc:.5f} 0 {ts:.5f}", "0 0 0")]
+        st += carrier("dump", box("dump_top", on_dump(dump / 2, -1.5), (dump / 2, width / 2 + 2, 1.5),
+                                  "0.16 0.17 0.19 1", "belt", tilted), axis)
+        dump_pitch = 25.0
+        if dump_rib:
+            st += carrier("dump_ribs", "".join(
+                box(f"dump_rib{k}", on_dump(dump_pitch * (k + 1), dump_rib / 2), (0.6, width / 2, dump_rib / 2),
+                    "0.85 0.45 0.2 1", "belt", tilted) for k in range(int(dump / dump_pitch))), axis)
+        rear = back - dump * tc
+        st += box("back", (back - 1, 0, edge - 14), (1, width / 2, 10)) + walls(rear, back, edge - dump * ts - 6, edge + 110, width)
+        st += box("rear", (rear, 0, edge + 50 - dump * ts / 2), (1, width / 2, 60 + dump * ts / 2))
+        cup_at = on_dump(dump * 0.62, 0)[0], on_dump(dump * 0.62, 0)[2] + 1
+    else:
+        st += box("back", (back, 0, 84 * fs + 30), (1, width / 2, 45))
+    w = World(st, cup_at, rng, **kw)
     move, travel = [0.0], [0.0]
     q, v = w.joint("face_0")
     rq, rv = w.joint("roll_0")
     bq = w.joint("ribs_0") if ribs else None
+
+    creep, bulk, idle, fell_at = [0.0, 0.0], np.full(w.n, bool(dump)), 0.0, -9.0
+    creep_at = w.joint("dump_0") if dump else None
+    ribs_at = w.joint("dump_ribs_0") if dump and dump_rib else None
 
     def apply(_):
         w.d.qpos[q], w.d.qvel[v] = 0.0, move[0]
@@ -419,15 +449,29 @@ def ribbed_belt(rng, tilt=60.0, rib=3.5, pitch=18.0, speed=50.0, floor=40.0, len
         if bq:
             travel[0] = (travel[0] + move[0] * w.m.opt.timestep) % pitch
             w.d.qpos[bq[0]], w.d.qvel[bq[1]] = travel[0], move[0]
+        if dump:
+            w.d.qpos[creep_at[0]], w.d.qvel[creep_at[1]] = 0.0, creep[0]
+            if dump_rib:
+                creep[1] = (creep[1] + creep[0] * w.m.opt.timestep) % dump_pitch
+                w.d.qpos[ribs_at[0]], w.d.qvel[ribs_at[1]] = creep[1], creep[0]
     w.motion["belt"] = apply
     w.load()
     start, drops, hold = w.t, [], -9.0
     checker, busy = Checker(w, (home, 45 * fs + 25), x0, top, check) if loop else None, False
+    if checker and dump:
+        checker.back = back
     while w.t < start + limit and w.live.any():
         halted = stop and (latency < w.t - hold < PAUSE + latency or busy and w.t - checker.latest > latency)
         move[0] = 0.0 if halted else speed
+        if dump:                             # idle counts belt running time since anything arrived
+            idle = 0.0 if busy else idle + (not halted) * w.m.opt.timestep
+            creep[0] = dump_speed if idle > wait or w.t - fell_at < latency else 0.0
         w.step()
         p, n = w.pos(), len(drops)
+        fell = bulk & (p[:, 0] > back) & (p[:, 2] < edge - FALL)
+        if fell.any():
+            bulk &= ~fell
+            idle, fell_at = 0.0, w.t
         for i in np.flatnonzero(w.live & (p[:, 2] < -80)):
             w.live[i] = False
         if checker:
